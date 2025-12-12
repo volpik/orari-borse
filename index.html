@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Orari Borse Mondiali</title>
+    
+    <!-- PWA Meta Tags -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Borse">
+    <meta name="theme-color" content="#00d4ff">
+    <meta name="description" content="Orari di apertura delle borse mondiali in tempo reale">
+    
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="manifest.json">
+    
+    <!-- Icons -->
+    <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            padding: 40px 20px;
+            color: #fff;
+        }
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        h1 {
+            text-align: center;
+            font-size: 2.2rem;
+            margin-bottom: 10px;
+            background: linear-gradient(90deg, #00d4ff, #7b2cbf);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .current-time {
+            text-align: center;
+            font-size: 1.1rem;
+            color: #888;
+            margin-bottom: 20px;
+        }
+        .current-time span {
+            color: #00d4ff;
+            font-weight: 600;
+        }
+
+        .exchange-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+        }
+        .exchange-card {
+            background: rgba(255,255,255,0.05);
+            border-radius: 16px;
+            padding: 24px;
+            border: 1px solid rgba(255,255,255,0.1);
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+        .exchange-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+        }
+        .exchange-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        .flag {
+            font-size: 2rem;
+        }
+        .exchange-name {
+            font-size: 1.2rem;
+            font-weight: 600;
+        }
+        .exchange-code {
+            font-size: 0.85rem;
+            color: #888;
+        }
+        .status {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            margin-bottom: 12px;
+        }
+        .status.open {
+            background: rgba(0, 255, 136, 0.15);
+            color: #00ff88;
+        }
+        .status.closed {
+            background: rgba(255, 68, 68, 0.15);
+            color: #ff6b6b;
+        }
+        .status.lunch {
+            background: rgba(255, 193, 7, 0.15);
+            color: #ffc107;
+        }
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: currentColor;
+            animation: pulse 2s infinite;
+        }
+        .status.closed .status-dot {
+            animation: none;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+        .countdown {
+            background: rgba(0, 212, 255, 0.1);
+            border: 1px solid rgba(0, 212, 255, 0.3);
+            border-radius: 10px;
+            padding: 10px 14px;
+            margin-bottom: 16px;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .countdown-icon {
+            font-size: 1.1rem;
+        }
+        .countdown-text {
+            color: #aaa;
+        }
+        .countdown-time {
+            color: #00d4ff;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+        }
+        .times {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .time-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.9rem;
+        }
+        .time-label {
+            color: #888;
+        }
+        .time-value {
+            font-weight: 500;
+        }
+        .time-converted {
+            color: #00d4ff;
+            font-size: 0.8rem;
+            margin-left: 6px;
+        }
+        .progress-bar {
+            height: 4px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 2px;
+            margin-top: 16px;
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #00d4ff, #7b2cbf);
+            border-radius: 2px;
+            transition: width 1s;
+        }
+        .timezone-info {
+            text-align: center;
+            margin-top: 40px;
+            padding: 20px;
+            background: rgba(255,255,255,0.03);
+            border-radius: 12px;
+            font-size: 0.9rem;
+            color: #666;
+        }
+        .timezone-info strong {
+            color: #00d4ff;
+        }
+        .tz-row {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+        }
+        .tz-row select {
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.2);
+            color: #00d4ff;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            outline: none;
+        }
+        .tz-row select:hover {
+            border-color: #00d4ff;
+        }
+        .tz-row select option {
+            background: #1a1a2e;
+            color: #fff;
+        }
+        .tz-current {
+            font-size: 0.8rem;
+            color: #555;
+        }
+        .tz-current span {
+            color: #888;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📈 Orari Borse Mondiali</h1>
+        <div class="current-time">
+            <span id="localTime"></span> (ora locale) · <span id="utcTime"></span> UTC
+        </div>
+        
+
+        
+        <div class="exchange-grid" id="exchanges"></div>
+        
+        <div class="timezone-info">
+            <div class="tz-row">
+                <span>Fuso orario:</span>
+                <select id="tzSelect">
+                    <option value="local">Locale (auto)</option>
+                    <optgroup label="Europa">
+                        <option value="Europe/Rome">Italia</option>
+                        <option value="Europe/London">Londra</option>
+                        <option value="Europe/Paris">Parigi</option>
+                        <option value="Europe/Berlin">Berlino</option>
+                        <option value="Europe/Tallinn">Estonia</option>
+                        <option value="Europe/Zurich">Zurigo</option>
+                    </optgroup>
+                    <optgroup label="Asia">
+                        <option value="Asia/Hong_Kong">Hong Kong</option>
+                        <option value="Asia/Tokyo">Tokyo</option>
+                        <option value="Asia/Singapore">Singapore</option>
+                        <option value="Asia/Ho_Chi_Minh">Vietnam</option>
+                        <option value="Asia/Dubai">Dubai</option>
+                    </optgroup>
+                    <optgroup label="Americhe">
+                        <option value="America/New_York">New York</option>
+                        <option value="America/Los_Angeles">Los Angeles</option>
+                    </optgroup>
+                    <optgroup label="Altro">
+                        <option value="UTC">UTC</option>
+                    </optgroup>
+                </select>
+            </div>
+            <div class="tz-current">Rilevato: <span id="userTimezone"></span></div>
+        </div>
+    </div>
+
+    <script>
+        let selectedTimezone = 'local';
+
+        const exchanges = [
+            {
+                name: "Hong Kong",
+                code: "HKEX",
+                flag: "🇭🇰",
+                timezone: "Asia/Hong_Kong",
+                sessions: [
+                    { start: "09:30", end: "12:00", type: "morning" },
+                    { start: "13:00", end: "16:00", type: "afternoon" }
+                ],
+                lunchBreak: { start: "12:00", end: "13:00" }
+            },
+            {
+                name: "Europa",
+                code: "Euronext/Xetra/Milano",
+                flag: "🇪🇺",
+                timezone: "Europe/Paris",
+                sessions: [
+                    { start: "09:00", end: "17:30", type: "main" }
+                ]
+            },
+            {
+                name: "Londra",
+                code: "LSE",
+                flag: "🇬🇧",
+                timezone: "Europe/London",
+                sessions: [
+                    { start: "08:00", end: "16:30", type: "main" }
+                ]
+            },
+            {
+                name: "New York",
+                code: "NYSE/NASDAQ",
+                flag: "🇺🇸",
+                timezone: "America/New_York",
+                sessions: [
+                    { start: "09:30", end: "16:00", type: "main" }
+                ]
+            }
+        ];
+
+        function timeToMinutes(timeStr) {
+            const [hours, minutes] = timeStr.split(':').map(Number);
+            return hours * 60 + minutes;
+        }
+
+        function minutesToTime(minutes) {
+            const h = Math.floor(minutes / 60);
+            const m = minutes % 60;
+            return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`;
+        }
+
+        function formatDuration(minutes) {
+            if (minutes < 0) minutes = 0;
+            const h = Math.floor(minutes / 60);
+            const m = minutes % 60;
+            if (h > 0) {
+                return `${h}h ${m}m`;
+            }
+            return `${m}m`;
+        }
+
+        function getExchangeTime(timezone) {
+            return new Date().toLocaleString('en-GB', { 
+                timeZone: timezone,
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: false
+            });
+        }
+
+        function isWeekend(timezone) {
+            const day = new Date().toLocaleString('en-US', { 
+                timeZone: timezone,
+                weekday: 'short'
+            });
+            return day === 'Sat' || day === 'Sun';
+        }
+
+        function getDayOfWeek(timezone) {
+            return new Date().toLocaleString('en-US', { 
+                timeZone: timezone,
+                weekday: 'short'
+            });
+        }
+
+        function getStatus(exchange) {
+            const weekend = isWeekend(exchange.timezone);
+            const dayOfWeek = getDayOfWeek(exchange.timezone);
+            
+            if (weekend) {
+                return { status: 'closed', text: 'Weekend', countdown: null };
+            }
+
+            const timeStr = getExchangeTime(exchange.timezone);
+            const currentMinutes = timeToMinutes(timeStr.substring(0, 5));
+
+            // Check lunch break
+            if (exchange.lunchBreak) {
+                const lunchStart = timeToMinutes(exchange.lunchBreak.start);
+                const lunchEnd = timeToMinutes(exchange.lunchBreak.end);
+                if (currentMinutes >= lunchStart && currentMinutes < lunchEnd) {
+                    const remaining = lunchEnd - currentMinutes;
+                    return { 
+                        status: 'lunch', 
+                        text: 'Pausa Pranzo',
+                        countdown: { type: 'lunchEnd', minutes: remaining }
+                    };
+                }
+            }
+
+            // Check if market is open
+            for (let i = 0; i < exchange.sessions.length; i++) {
+                const session = exchange.sessions[i];
+                const start = timeToMinutes(session.start);
+                const end = timeToMinutes(session.end);
+                
+                if (currentMinutes >= start && currentMinutes < end) {
+                    // Market is open, calculate time to close (or lunch)
+                    let closingTime = end;
+                    let countdownType = 'close';
+                    
+                    // If there's another session after lunch, show time to lunch
+                    if (exchange.lunchBreak && i === 0) {
+                        const lunchStart = timeToMinutes(exchange.lunchBreak.start);
+                        if (currentMinutes < lunchStart) {
+                            closingTime = lunchStart;
+                            countdownType = 'lunch';
+                        }
+                    }
+                    
+                    // For last session, show time to final close
+                    if (i === exchange.sessions.length - 1) {
+                        closingTime = end;
+                        countdownType = 'close';
+                    }
+                    
+                    const remaining = closingTime - currentMinutes;
+                    return { 
+                        status: 'open', 
+                        text: 'Aperta',
+                        countdown: { type: countdownType, minutes: remaining }
+                    };
+                }
+            }
+
+            // Market is closed, calculate time to next opening
+            const firstStart = timeToMinutes(exchange.sessions[0].start);
+            const lastEnd = timeToMinutes(exchange.sessions[exchange.sessions.length - 1].end);
+
+            let minutesToOpen;
+            if (currentMinutes < firstStart) {
+                // Before market opens today
+                minutesToOpen = firstStart - currentMinutes;
+            } else if (currentMinutes >= lastEnd) {
+                // After market closed, next opening is tomorrow
+                minutesToOpen = (24 * 60 - currentMinutes) + firstStart;
+                
+                // If tomorrow is weekend, add extra days
+                if (dayOfWeek === 'Fri') {
+                    minutesToOpen += 2 * 24 * 60;
+                } else if (dayOfWeek === 'Sat') {
+                    minutesToOpen += 24 * 60;
+                }
+            } else {
+                // After lunch, before afternoon session (for HK)
+                if (exchange.lunchBreak) {
+                    const lunchEnd = timeToMinutes(exchange.lunchBreak.end);
+                    if (currentMinutes >= timeToMinutes(exchange.lunchBreak.start) && currentMinutes < lunchEnd) {
+                        minutesToOpen = lunchEnd - currentMinutes;
+                    }
+                }
+                minutesToOpen = minutesToOpen || firstStart - currentMinutes;
+            }
+
+            return { 
+                status: 'closed', 
+                text: 'Chiusa',
+                countdown: { type: 'open', minutes: minutesToOpen }
+            };
+        }
+
+        function getProgress(exchange) {
+            if (isWeekend(exchange.timezone)) return 0;
+
+            const timeStr = getExchangeTime(exchange.timezone);
+            const currentMinutes = timeToMinutes(timeStr.substring(0, 5));
+
+            const firstStart = timeToMinutes(exchange.sessions[0].start);
+            const lastEnd = timeToMinutes(exchange.sessions[exchange.sessions.length - 1].end);
+
+            if (currentMinutes < firstStart) return 0;
+            if (currentMinutes >= lastEnd) return 100;
+
+            let totalTradingMinutes = 0;
+            let elapsedMinutes = 0;
+
+            for (const session of exchange.sessions) {
+                const start = timeToMinutes(session.start);
+                const end = timeToMinutes(session.end);
+                totalTradingMinutes += (end - start);
+
+                if (currentMinutes >= end) {
+                    elapsedMinutes += (end - start);
+                } else if (currentMinutes >= start) {
+                    elapsedMinutes += (currentMinutes - start);
+                }
+            }
+
+            return Math.round((elapsedMinutes / totalTradingMinutes) * 100);
+        }
+
+        function convertTime(timeStr, fromTimezone, toTimezone) {
+            const today = new Date();
+            const [hours, minutes] = timeStr.split(':').map(Number);
+            
+            // Create a date string in the source timezone
+            const dateStr = today.toLocaleDateString('en-CA', { timeZone: fromTimezone });
+            const sourceDate = new Date(`${dateStr}T${timeStr}:00`);
+            
+            // Get the offset difference
+            const sourceOffset = getTimezoneOffset(fromTimezone);
+            const targetOffset = getTimezoneOffset(toTimezone);
+            
+            // Adjust the time
+            const adjustedDate = new Date(sourceDate.getTime() + (sourceOffset - targetOffset) * 60000);
+            
+            return adjustedDate.toLocaleTimeString('it-IT', { 
+                hour: '2-digit', 
+                minute: '2-digit',
+                timeZone: toTimezone === 'local' ? undefined : toTimezone
+            });
+        }
+
+        function getTimezoneOffset(timezone) {
+            if (timezone === 'local') {
+                return new Date().getTimezoneOffset();
+            }
+            const date = new Date();
+            const utcDate = new Date(date.toLocaleString('en-US', { timeZone: 'UTC' }));
+            const tzDate = new Date(date.toLocaleString('en-US', { timeZone: timezone }));
+            return (utcDate - tzDate) / 60000;
+        }
+
+        function getConvertedTime(timeStr, exchangeTimezone) {
+            if (selectedTimezone === 'local') {
+                const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+                if (tz === exchangeTimezone) return null;
+                return convertTimeSimple(timeStr, exchangeTimezone, tz);
+            }
+            if (selectedTimezone === exchangeTimezone) return null;
+            return convertTimeSimple(timeStr, exchangeTimezone, selectedTimezone);
+        }
+
+        function convertTimeSimple(timeStr, fromTz, toTz) {
+            const now = new Date();
+            const dateStr = now.toISOString().split('T')[0];
+            
+            // Parse time in source timezone
+            const [h, m] = timeStr.split(':').map(Number);
+            
+            // Get current date in source timezone
+            const formatter = new Intl.DateTimeFormat('en-CA', {
+                timeZone: fromTz,
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit'
+            });
+            const dateParts = formatter.format(now);
+            
+            // Create date object
+            const tempDate = new Date(`${dateParts}T${timeStr}:00`);
+            
+            // Convert to target timezone
+            return tempDate.toLocaleTimeString('it-IT', {
+                timeZone: toTz,
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        }
+
+        function getCountdownHtml(countdown) {
+            if (!countdown) return '';
+            
+            let icon, text;
+            switch (countdown.type) {
+                case 'open':
+                    icon = '🔔';
+                    text = 'Apre tra';
+                    break;
+                case 'close':
+                    icon = '🔕';
+                    text = 'Chiude tra';
+                    break;
+                case 'lunch':
+                    icon = '🍽️';
+                    text = 'Pausa tra';
+                    break;
+                case 'lunchEnd':
+                    icon = '▶️';
+                    text = 'Riapre tra';
+                    break;
+                default:
+                    return '';
+            }
+            
+            return `
+                <div class="countdown">
+                    <span class="countdown-icon">${icon}</span>
+                    <span class="countdown-text">${text}</span>
+                    <span class="countdown-time">${formatDuration(countdown.minutes)}</span>
+                </div>
+            `;
+        }
+
+        function renderExchanges() {
+            const container = document.getElementById('exchanges');
+            container.innerHTML = '';
+
+            exchanges.forEach(exchange => {
+                const { status, text, countdown } = getStatus(exchange);
+                const progress = getProgress(exchange);
+                const currentTime = getExchangeTime(exchange.timezone);
+
+                let sessionsHtml = '';
+                exchange.sessions.forEach((session, i) => {
+                    const label = exchange.sessions.length > 1 
+                        ? (i === 0 ? 'Mattina' : 'Pomeriggio')
+                        : 'Orario';
+                    
+                    const convertedStart = getConvertedTime(session.start, exchange.timezone);
+                    const convertedEnd = getConvertedTime(session.end, exchange.timezone);
+                    const convertedStr = convertedStart && convertedEnd 
+                        ? `<span class="time-converted">(${convertedStart} - ${convertedEnd})</span>` 
+                        : '';
+                    
+                    sessionsHtml += `
+                        <div class="time-row">
+                            <span class="time-label">${label}:</span>
+                            <span class="time-value">${session.start} - ${session.end} ${convertedStr}</span>
+                        </div>
+                    `;
+                });
+
+                if (exchange.lunchBreak) {
+                    const convertedStart = getConvertedTime(exchange.lunchBreak.start, exchange.timezone);
+                    const convertedEnd = getConvertedTime(exchange.lunchBreak.end, exchange.timezone);
+                    const convertedStr = convertedStart && convertedEnd 
+                        ? `<span class="time-converted">(${convertedStart} - ${convertedEnd})</span>` 
+                        : '';
+                    
+                    sessionsHtml += `
+                        <div class="time-row">
+                            <span class="time-label">Pausa:</span>
+                            <span class="time-value">${exchange.lunchBreak.start} - ${exchange.lunchBreak.end} ${convertedStr}</span>
+                        </div>
+                    `;
+                }
+
+                const card = document.createElement('div');
+                card.className = 'exchange-card';
+                card.innerHTML = `
+                    <div class="exchange-header">
+                        <span class="flag">${exchange.flag}</span>
+                        <div>
+                            <div class="exchange-name">${exchange.name}</div>
+                            <div class="exchange-code">${exchange.code}</div>
+                        </div>
+                    </div>
+                    <div class="status ${status}">
+                        <span class="status-dot"></span>
+                        ${text}
+                    </div>
+                    ${getCountdownHtml(countdown)}
+                    <div class="times">
+                        <div class="time-row">
+                            <span class="time-label">Ora locale:</span>
+                            <span class="time-value">${currentTime}</span>
+                        </div>
+                        ${sessionsHtml}
+                    </div>
+                    <div class="progress-bar">
+                        <div class="progress-fill" style="width: ${progress}%"></div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('localTime').textContent = now.toLocaleTimeString('it-IT');
+            document.getElementById('utcTime').textContent = now.toLocaleTimeString('it-IT', { timeZone: 'UTC' });
+            document.getElementById('userTimezone').textContent = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        }
+
+        function init() {
+            updateClock();
+            renderExchanges();
+            
+            // Update every second for accurate countdown
+            setInterval(() => {
+                updateClock();
+                renderExchanges();
+            }, 1000);
+
+            // Timezone selector
+            document.getElementById('tzSelect').addEventListener('change', (e) => {
+                selectedTimezone = e.target.value;
+                renderExchanges();
+            });
+        }
+
+        init();
+
+        // Register Service Worker for PWA
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('sw.js')
+                    .then(reg => console.log('Service Worker registered'))
+                    .catch(err => console.log('Service Worker not registered:', err));
+            });
+        }
+    </script>
+</body>
+</html>
