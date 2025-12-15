@@ -528,26 +528,35 @@
         }
 
         function convertTimeSimple(timeStr, fromTz, toTz) {
+            const [hours, minutes] = timeStr.split(':').map(Number);
+            
+            // Get today's date in source timezone
             const now = new Date();
-            const dateStr = now.toISOString().split('T')[0];
-            
-            // Parse time in source timezone
-            const [h, m] = timeStr.split(':').map(Number);
-            
-            // Get current date in source timezone
-            const formatter = new Intl.DateTimeFormat('en-CA', {
+            const dateFormatter = new Intl.DateTimeFormat('en-CA', {
                 timeZone: fromTz,
                 year: 'numeric',
                 month: '2-digit',
                 day: '2-digit'
             });
-            const dateParts = formatter.format(now);
+            const dateStr = dateFormatter.format(now);
+            const [year, month, day] = dateStr.split('-').map(Number);
             
-            // Create date object
-            const tempDate = new Date(`${dateParts}T${timeStr}:00`);
+            // Calculate source timezone offset in minutes
+            const getOffset = (tz) => {
+                const date = new Date();
+                const utcStr = date.toLocaleString('en-US', { timeZone: 'UTC' });
+                const tzStr = date.toLocaleString('en-US', { timeZone: tz });
+                return (new Date(tzStr) - new Date(utcStr)) / 60000;
+            };
             
-            // Convert to target timezone
-            return tempDate.toLocaleTimeString('it-IT', {
+            const fromOffset = getOffset(fromTz);
+            
+            // Create UTC date that represents the time in source timezone
+            const utcDate = new Date(Date.UTC(year, month - 1, day, hours, minutes));
+            utcDate.setMinutes(utcDate.getMinutes() - fromOffset);
+            
+            // Format in target timezone
+            return utcDate.toLocaleTimeString('it-IT', {
                 timeZone: toTz,
                 hour: '2-digit',
                 minute: '2-digit'
